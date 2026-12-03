@@ -46,24 +46,24 @@ Still yours:
       (`"<provider>:<model>"`) and run `uv add langchain-<provider>`
       (`langchain-anthropic` is already installed).
 - [x] Modify the agent module to use the pure uv interface instead of uv's pip one (DL-030).
-- [ ] Start the legacy system with **`scripts/run-local.sh`** (recommended for now) or
+- [x] Start the legacy system with **`scripts/run-local.sh`** (recommended for now) or
       `docker compose up --build`. Then run `scripts/demo.sh` once to get a known state.
       - The file tools read `BATCH_EXCHANGE_DIR`. Under run-local.sh that is
         `.local-run/batch-exchange` (the default). Under compose it is a named volume the host
         cannot see. Running the agent under compose later needs an agent container that mounts
         `batch-exchange:ro`, as ops-console does. That gets a DL entry when you do it.
-- [ ] Smoke-test what the tools will hit:
+- [x] Smoke-test what the tools will hit:
       `curl --noproxy '*' localhost:8081/api/v1/plans` and
       `psql postgresql://ops_reader:ops_reader@localhost:5432/catalogdb -c 'select count(*) from catalog.plan'`.
 
 ## 1. Read (about 1 hour, two documents only)
 
-- [ ] **Anthropic, [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents).**
+- [x] **Anthropic, [Building effective agents](https://www.anthropic.com/engineering/building-effective-agents).**
       Read *What are agents*, *Building block: the augmented LLM*, *Agents* and *Appendix 2:
       prompt engineering your tools*. This is the concept: an agent is an LLM using tools in a loop,
       based on feedback from the environment. Appendix 2 covers how to write the tool docstrings in
       `tools/*.py` and the prompts.
-- [ ] **LangGraph, [Quickstart](https://docs.langchain.com/oss/python/langgraph/quickstart)**, the
+- [/] **LangGraph, [Quickstart](https://docs.langchain.com/oss/python/langgraph/quickstart)**, the
       *Graph API* version only. Steps 1–6 map one-to-one onto `graph.py`:
       2 = `AgentState`, 3 = `llm_call`, 4 = `tool_node`, 5 = `should_continue`, 6 = the build at
       the bottom. Skip the block of instructions aimed at coding assistants and the Functional API.
@@ -71,14 +71,16 @@ Still yours:
 
 ## 2. Tools (`mclsaat_agents/tools/`)
 
-- [ ] `http_tool.py`: an httpx request with `trust_env=False`. It returns status plus body,
+> Put yourself in the model's shoes. Is it obvious how to use this tool, based on the description and parameters, or would you need to think carefully about it? If so, then it’s probably also true for the model. A good tool definition often includes example usage, edge cases, input format requirements, and clear boundaries from other tools.
+
+- [x] `http_tool.py`: an httpx request with `trust_env=False`. It returns status plus body,
       including on 4xx and 5xx.
-- [ ] `soap_tool.py`: wrap the body in the envelope and POST it as `text/xml`. It returns faults as
+- [x] `soap_tool.py`: wrap the body in the envelope and POST it as `text/xml`. It returns faults as
       text.
-- [ ] `sql_tool.py`: a psycopg read-only connection with a statement timeout, capped rows,
+- [x] `sql_tool.py`: a psycopg read-only connection with a statement timeout, capped rows,
       tab-separated text.
-- [ ] `file_tool.py`: `list_files` and `read_file`, verbatim.
-- [ ] The rule for all four: **no translation inside a tool.** Raw values in, raw values out. The
+- [x] `file_tool.py`: `list_files` and `read_file`, verbatim.
+- [x] The rule for all four: **no translation inside a tool.** Raw values in, raw values out. The
       model translating is what is being measured.
 
 ## 3. The graph (`mclsaat_agents/graph.py`)

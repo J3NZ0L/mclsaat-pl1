@@ -39,18 +39,14 @@ def make_http_tool(persona: Persona, settings: Settings) -> BaseTool:
         if not persona.allows_http(service, method, path):
             return f"ERROR: {method.upper()} {path} on {service} is not available to you."
 
-        # ------------------------------------------------------------------------------------
-        # TODO(you): send the request and return the result as text.
-        #   1. httpx.Client(trust_env=False, timeout=settings.http_timeout_s)
-        #      trust_env=False matters: an HTTP(S)_PROXY in your environment would otherwise
-        #      swallow localhost calls (AGENTS.md §5 - the same reason demo.sh uses --noproxy).
-        #   2. client.request(method.upper(), base_url + path, params=query, json=json_body)
-        #   3. Return f"HTTP {response.status_code}\n{response.text}", passed through
-        #      truncate(..., settings.max_result_chars).
-        #      Return the body for 4xx/5xx too: a 400 from activation explaining that
-        #      "MOB-VOICE-0010" is not an offerId is exactly the signal the model needs.
-        #   4. Catch httpx.HTTPError and return f"ERROR: {type(e).__name__}: {e}" instead of raising.
-        # ------------------------------------------------------------------------------------
-        raise NotImplementedError("TODO(you): tools/http_tool.py")
+        try:
+            with httpx.Client(trust_env=False, timeout=settings.http_timeout_s) as client:
+                response = client.request(method.upper(), base_url + path, params=query, json=json_body)
+        # InvalidURL (e.g. a newline in the path) is not a subclass of HTTPError.
+        except (httpx.HTTPError, httpx.InvalidURL) as e:
+            return f"ERROR: {type(e).__name__}: {e}"
+
+        # 4xx and 5xx bodies go back too: they tell the model what it got wrong.
+        return truncate(f"HTTP {response.status_code}\n{response.text}", settings.max_result_chars)
 
     return http_request

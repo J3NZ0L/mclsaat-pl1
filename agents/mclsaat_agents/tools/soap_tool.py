@@ -49,20 +49,20 @@ def make_soap_tool(persona: Persona, settings: Settings) -> BaseTool:
         if not persona.allows_soap(operation):
             return f"ERROR: the SOAP operation {operation} is not available to you."
 
-        # ------------------------------------------------------------------------------------
-        # TODO(you): wrap and send.
-        #   1. envelope = (f'<soap:Envelope xmlns:soap="{SOAP_ENV_NS}"><soap:Body>'
-        #                  f'{body_xml}</soap:Body></soap:Envelope>')
-        #   2. httpx.Client(trust_env=False, timeout=settings.http_timeout_s).post(
-        #          settings.billing_soap_url, content=envelope.encode("utf-8"),
-        #          headers={"Content-Type": "text/xml; charset=utf-8"})
-        #      (Same shape as soap() in scripts/demo.sh - compare if a call fails.)
-        #   3. Return f"HTTP {status}\n{response.text}" through truncate(). A SOAP fault comes
-        #      back as HTTP 500 with a coded <faultstring>: return it, do not raise.
-        #   4. Catch httpx.HTTPError -> "ERROR: ...".
-        # BILLING_NS is imported for you in case you want to check the namespace before sending;
-        # optional - billing will fault on a wrong one anyway, and the model can read that fault.
-        # ------------------------------------------------------------------------------------
-        raise NotImplementedError("TODO(you): tools/soap_tool.py")
+        envelope = (f'<soap:Envelope xmlns:soap="{SOAP_ENV_NS}"><soap:Body>'
+            f'{body_xml}</soap:Body></soap:Envelope>')
+
+        response = None
+        try:
+            with httpx.Client(trust_env=False, timeout=settings.http_timeout_s) as client:
+                response = client.post(
+                settings.billing_soap_url, content=envelope.encode("utf-8"),
+                headers={"Content-Type": "text/xml; charset=utf-8"})
+        except httpx.HTTPError as e:
+            return f"ERROR: {type(e).__name__}: {e}"
+        
+        status = response.status_code
+
+        return truncate(f"HTTP {status}\n{response.text}", settings.max_result_chars)
 
     return soap_call

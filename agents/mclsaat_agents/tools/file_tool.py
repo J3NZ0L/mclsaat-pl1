@@ -5,6 +5,7 @@ directory read-only; this is the agent's equivalent.
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from pathlib import Path
 
 from langchain_core.tools import BaseTool
@@ -33,16 +34,25 @@ def make_file_tools(settings: Settings) -> list[BaseTool]:
         Args:
             directory: path relative to the exchange root, e.g. "outbox". Empty for the root.
         """
-        target = resolve_under_root(root, directory)
-        if target is None:
-            return "ERROR: path is outside the settlement-file exchange."
+        # ValueError as well as OSError: resolve() raises it for a NUL character in the path.
+        try:
+            target = resolve_under_root(root, directory)
+            if target is None:
+                return "ERROR: path is outside the settlement-file exchange."
+            if not target.is_dir():
+                return f"ERROR: no such directory: {directory!r}"
+            lines = []
+            for entry in sorted(target.iterdir(), key=lambda p: p.name):
+                info = entry.stat()
+                name = entry.name + ("/" if entry.is_dir() else "")
+                # With an explicit offset: "how old is this batch" is a question the agent asks.
+                modified = datetime.fromtimestamp(info.st_mtime, timezone.utc).isoformat(timespec="seconds")
+                lines.append(f"{name}\t{info.st_size}\t{modified}")
+        except (OSError, ValueError) as e:
+            return f"ERROR: {type(e).__name__}: {e}"
 
-        # ------------------------------------------------------------------------------------
-        # TODO(you): if target is not a directory -> "ERROR: ...". Otherwise return one line per
-        # entry: name, size in bytes, modification time (ISO-8601), sorted by name. Directories
-        # marked with a trailing "/". Never raise (catch OSError -> "ERROR: ...").
-        # ------------------------------------------------------------------------------------
-        raise NotImplementedError("TODO(you): tools/file_tool.py list_files")
+        # An empty tool result would read like a failure.
+        return truncate("\n".join(lines) or "(empty directory)", settings.max_result_chars)
 
     @tool
     def read_file(path: str) -> str:
@@ -51,17 +61,17 @@ def make_file_tools(settings: Settings) -> list[BaseTool]:
         Args:
             path: file path relative to the exchange root, e.g. "outbox/PMT-BATCH-20260929-001.txt".
         """
-        target = resolve_under_root(root, path)
-        if target is None:
-            return "ERROR: path is outside the settlement-file exchange."
+        try:
+            target = resolve_under_root(root, path)
+            if target is None:
+                return "ERROR: path is outside the settlement-file exchange."
+            if not target.is_file():
+                return f"ERROR: no such file: {path!r}"
+            # Not read_text(): it would rewrite line endings, and the contents must be verbatim.
+            text = target.read_bytes().decode("utf-8")
+        except (OSError, ValueError) as e:  # UnicodeDecodeError is a ValueError
+            return f"ERROR: {type(e).__name__}: {e}"
 
-        # ------------------------------------------------------------------------------------
-        # TODO(you): if target is not a file -> "ERROR: no such file". Otherwise return
-        # target.read_text(encoding="utf-8") through truncate(). Return it verbatim: the
-        # fixed-width records (implied two decimals, padded fields) are the model's problem to
-        # read, see docs/api-reference.md "Batch file exchange". Catch OSError and
-        # UnicodeDecodeError -> "ERROR: ...".
-        # ------------------------------------------------------------------------------------
-        raise NotImplementedError("TODO(you): tools/file_tool.py read_file")
+        return truncate(text, settings.max_result_chars)
 
     return [list_files, read_file]
