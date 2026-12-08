@@ -85,9 +85,9 @@ Still yours:
 
 ## 3. The graph (`mclsaat_agents/graph.py`)
 
-- [ ] `llm_call`: invoke with the system prompt and add up `usage_metadata`.
-- [ ] `tool_node`: one `ToolMessage` per tool call, and never let an exception escape.
-- [ ] `should_continue`: return `"tool_node"` if the last message has `tool_calls`, else `END`.
+- [x] `llm_call`: invoke with the system prompt and add up `usage_metadata`.
+- [x] `tool_node`: one `ToolMessage` per tool call, and never let an exception escape.
+- [x] `should_continue`: return `"tool_node"` if the last message has `tool_calls`, else `END`.
 - [ ] Remove the `@pytest.mark.skip` in `tests/test_graph.py`, then run `uv run pytest -q`. This should give
       29 passed. It proves the loop with a scripted fake model before you spend any tokens.
 - [ ] First real call, with no tools needed:
